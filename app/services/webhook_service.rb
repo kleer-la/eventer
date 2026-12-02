@@ -34,6 +34,7 @@ class WebhookService
         }
       }.to_json
       req.headers['Content-Type'] = 'application/json'
+      req.headers['Authorization'] = "Bearer #{@webhook.secret}" if @webhook.secret.present?
     end
     Log.log(:mail, :info, 'Webhook', "#{resp.status} - #{resp.body}")
     raise DeliveryError, "Webhook #{@webhook.id} returned #{resp.status}: #{resp.body}" unless resp.success?
