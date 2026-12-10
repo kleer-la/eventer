@@ -62,4 +62,8 @@ RSpec.describe 'MCP website cache', type: :request do
     expect(answer['status']).to eq('error')
     expect(answer['errors'].first).to include('force')
   end
+
+  it 'says it does not reach the images, which the CDN keeps for up to a day' do
+    expect(RefreshWebsiteCacheTool.description).to include('CDN', '24 h', 'new name')
+  end
 end

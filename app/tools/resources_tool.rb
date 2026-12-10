@@ -45,7 +45,10 @@ class ResourcesTool < AuthenticatedTool
     links to another card (the site shows its name) and [[slug|texto]] shows
     `texto` instead, e.g. [[arnes|arneses]]; the same rule applies to those
     slugs, and the error names the card, the field and the slug.
-    `media` takes Markdown or HTML for a visual and only administrators set it.
+    The site shows name, question, stage and those five fields as plain text:
+    no HTML (it shows escaped) and no Markdown or line breaks — [[slug]] is the
+    only markup. `media` takes Markdown or HTML for a visual and only
+    administrators set it.
     One bad card saves nothing.
 
     Fields ending in _es and _en are the Spanish and English sides of the same
@@ -57,6 +60,11 @@ class ResourcesTool < AuthenticatedTool
     URL answers 301 there, published or not — set it when something replaces it,
     otherwise an unpublished resource answers 404; "" removes it.
     Changing `published` needs publishing rights, as in the admin screens.
+    get answers `url`: the resource's page on the website, or while it is
+    unpublished its draft preview (/es/recursos/preview/<slug>, noindex), to
+    check it before publishing. A draft's concept cards have no page of their
+    own yet: the preview shows the map, and a card link answers 404 until the
+    resource is published.
   MD
 
   arguments do
@@ -202,6 +210,7 @@ class ResourcesTool < AuthenticatedTool
     { id: resource.id, slug: resource.slug, slug_en: resource.slug_en, format: resource.format,
       published: resource.published, redirect_url: resource.redirect_url, category: resource.category_name,
       downloadable: resource.downloadable,
+      url: ServiceArea.site_url(resource.site_path),
       es: side(resource, 'es'), en: side(resource, 'en'), updated_at: resource.updated_at }
       .merge(credits(resource))
       .merge(recommends: resource.recommended_contents.includes(:target).map { |content| recommendation(content) })

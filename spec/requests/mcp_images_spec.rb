@@ -215,7 +215,7 @@ RSpec.describe 'MCP image tools', type: :request do
 
       result = call_tool('images', { operation: 'upload', url: source, path: 'ya-esta.gif', overwrite: true })
       expect(result['status']).to eq('preview')
-      expect(result['warnings'].join).to include('would be replaced', 'CDN', '24 h')
+      expect(result['warnings'].join).to include('would be replaced', 'CDN', '24 h', 'new name')
     end
 
     it 'trusts the bytes, not the header: a page claiming to be a GIF is refused' do

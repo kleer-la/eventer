@@ -12,6 +12,11 @@ class RefreshWebsiteCacheTool < AuthenticatedTool
     when someone is waiting to see something now — and once you have finished
     editing, not after each change. Calling it again within a minute is skipped
     rather than repeated.
+
+    It does not reach images: they are served through a CDN that can keep an
+    image replaced under the same name for up to 24 h (a ?v= in the URL does
+    not help). To show a corrected image now, upload it with a new name and
+    point the content at it.
   TEXT
 
   arguments do

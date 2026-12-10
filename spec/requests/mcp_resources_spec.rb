@@ -59,6 +59,20 @@ RSpec.describe 'MCP resource tools', type: :request do
       expect(result['recommends'].first).to include('target' => 'Artículo recomendado', 'relevance_order' => 120)
     end
 
+    it 'gives the page on the site, or its draft preview while unpublished' do
+      original = ENV.fetch('WEBSITE_URL', nil)
+      ENV['WEBSITE_URL'] = 'https://site.example'
+      draft = create(:resource, title_es: 'Borrador', published: false)
+      live = create(:resource, title_es: 'Publicado', published: true)
+
+      expect(call_tool('resources', { operation: 'get', id: draft.slug })['url'])
+        .to eq("https://site.example/es/recursos/preview/#{draft.slug}")
+      expect(call_tool('resources', { operation: 'get', id: live.slug })['url'])
+        .to eq("https://site.example/es/recursos/#{live.slug}")
+    ensure
+      ENV['WEBSITE_URL'] = original
+    end
+
     it 'answers an error for one that does not exist' do
       expect(call_tool('resources', { operation: 'get', id: 'no-existe' })['errors'].join).to include('no-existe')
     end

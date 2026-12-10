@@ -67,6 +67,9 @@ class Resource < ApplicationRecord
   def title
     title_es
   end
+
+  # The Spanish page on the website; a draft has only its noindex preview.
+  def site_path = published ? "/es/recursos/#{slug}" : "/es/recursos/preview/#{slug}"
   accepts_nested_attributes_for :recommended_contents, allow_destroy: true
 
   # ActiveAdmin's nested concepts find their parent by the slug in the URL.

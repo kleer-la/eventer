@@ -63,7 +63,8 @@ class ImageImportService
     warnings = []
     if replacing
       warnings << "#{file_name} already exists and would be replaced. Pages that load it through the CDN " \
-                  '(d3vnsn21cv5bcd.cloudfront.net) may show the previous version for up to 24 h.'
+                  '(d3vnsn21cv5bcd.cloudfront.net) may show the previous version for up to 24 h, and a ?v= ' \
+                  'does not get around it: to show it now, upload it with a new name and point the content at it.'
     end
     if content_type == 'image/gif'
       warnings << 'Animated GIFs are stored as-is: no WebP conversion, so the file stays heavy.'

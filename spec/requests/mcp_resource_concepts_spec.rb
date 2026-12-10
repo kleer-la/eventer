@@ -25,6 +25,10 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
     raw.present? ? JSON.parse(raw) : response.parsed_body
   end
 
+  it 'says how the site shows each card field, and that a draft\'s cards have no page yet' do
+    expect(ResourcesTool.description).to include('plain text', 'no HTML', 'Markdown', '/recursos/preview/')
+  end
+
   def concepts(list, confirm: false)
     call_tool({ operation: 'concepts', id: resource.slug, concepts: list, confirm: })
   end
