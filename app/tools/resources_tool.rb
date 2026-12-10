@@ -32,7 +32,8 @@ class ResourcesTool < AuthenticatedTool
     with "". To change part of a long text, prefer `replacements` (it patches
     long_description_es/en and comments_es/en). The credits — authors,
     translators, illustrators — are trainer names; a list given replaces the
-    current one and [] empties it.
+    current one and [] empties it. `license` is a Creative Commons code;
+    get also answers license_url, the page that explains it.
     operation=concepts: loads the cards of resource `id` (format 'concepts': a
     glossary shown as a map of stages, one page per card). `concepts` is a
     list; each card is matched by slug + lang (lang defaults to 'es', slug to
@@ -83,6 +84,9 @@ class ResourcesTool < AuthenticatedTool
     optional(:title_en).value(:string).description('English title')
     optional(:description_es).filled(:string).description('Spanish summary, at most 220 characters')
     optional(:description_en).value(:string).description('English summary')
+    optional(:license).value(:string)
+                      .description("Creative Commons license: #{Resource::LICENSES.keys.join(', ')}; " \
+                                   '"" removes it. Shown with the authors at the foot of each concepts card')
     optional(:redirect_url).value(:string).description('Where its URL answers 301: a path or a full URL; "" removes it')
     optional(:slug).filled(:string).description('URL slug; derived from the Spanish title when omitted')
     optional(:slug_en).value(:string).description('Its own slug for the English page (/en/resources/<slug_en>); ' \
@@ -213,8 +217,7 @@ class ResourcesTool < AuthenticatedTool
   def get(resource)
     { id: resource.id, slug: resource.slug, slug_en: resource.slug_en, format: resource.format,
       published: resource.published, redirect_url: resource.redirect_url, category: resource.category_name,
-      downloadable: resource.downloadable,
-      url: ServiceArea.site_url(resource.site_path),
+      downloadable: resource.downloadable, url: ServiceArea.site_url(resource.site_path),
       es: side(resource, 'es'), en: side(resource, 'en'), updated_at: resource.updated_at }
       .merge(credits(resource))
       .merge(recommends: resource.recommended_contents.includes(:target).map { |content| recommendation(content) })
@@ -224,7 +227,8 @@ class ResourcesTool < AuthenticatedTool
 
   def credits(resource)
     { authors: resource.authors.map(&:name), translators: resource.translators.map(&:name),
-      illustrators: resource.illustrators.map(&:name) }
+      illustrators: resource.illustrators.map(&:name),
+      license: resource.license, license_url: resource.license_url }
   end
 
   def side(resource, lang)

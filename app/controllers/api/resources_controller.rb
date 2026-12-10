@@ -54,7 +54,7 @@ module Api
       assessment_data = resource.assessments.find_by(language: lang)
 
       resource_json = resource.as_json(
-        methods: %i[category_name downloadable],
+        methods: %i[category_name downloadable license_url],
         include: {
           authors: { only: trainer_show_fields },
           translators: { only: trainer_show_fields },

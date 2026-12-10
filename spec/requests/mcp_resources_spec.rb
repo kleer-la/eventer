@@ -177,6 +177,22 @@ RSpec.describe 'MCP resource tools', type: :request do
       expect(resource.reload).to have_attributes(getit_es: '', landing_en: '', tags_es: '')
     end
 
+    it 'sets a Creative Commons license, refuses one off the list, and removes it with ""' do
+      result = call_tool('resources', { operation: 'update', id: resource.slug, license: 'CC-BY-NC-SA-4.0',
+                                        confirm: true })
+      expect(result['status']).to eq('saved')
+      expect(call_tool('resources', { operation: 'get', id: resource.slug }))
+        .to include('license' => 'CC-BY-NC-SA-4.0',
+                    'license_url' => 'https://creativecommons.org/licenses/by-nc-sa/4.0/')
+
+      result = call_tool('resources', { operation: 'update', id: resource.slug, license: 'MIT', confirm: true })
+      expect(result.to_s).to include('CC-BY-4.0')
+      expect(resource.reload.license).to eq('CC-BY-NC-SA-4.0')
+
+      call_tool('resources', { operation: 'update', id: resource.slug, license: '', confirm: true })
+      expect(resource.reload.license).to be_blank
+    end
+
     it 'still refuses an empty Spanish title' do
       post '/mcp', params: { jsonrpc: '2.0', method: 'tools/call', id: 1,
                              params: { name: 'resources',

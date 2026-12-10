@@ -10,7 +10,7 @@ class ResourceWriteService < ContentWriteService
                             cover_es cover_en getit_es getit_en buyit_es buyit_en
                             landing_es landing_en preview_es preview_en
                             share_text_es share_text_en tags_es tags_en
-                            seo_description_es seo_description_en tabtitle_es tabtitle_en redirect_url]
+                            seo_description_es seo_description_en tabtitle_es tabtitle_en redirect_url license]
   self.long_fields = %w[long_description_es long_description_en comments_es comments_en]
   self.heading_starts = { long_description_es: 2, long_description_en: 2 }
 

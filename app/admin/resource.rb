@@ -2,7 +2,7 @@ ActiveAdmin.register Resource do
   menu parent: 'We Publish'
 
   permit_params :title_es, :title_en, :format, :slug, :slug_en, :landing_es, :landing_en,
-                :published, :redirect_url,
+                :published, :redirect_url, :license,
                 :getit_es, :getit_en, :buyit_es, :buyit_en, :cover_es, :cover_en,
                 :description_es, :description_en, :comments_es, :comments_en,
                 :share_text_es, :share_text_en, :tags_es, :tags_en,
@@ -86,6 +86,8 @@ ActiveAdmin.register Resource do
       f.input :title_es
       f.input :format
       f.input :category, as: :select, collection: Category.all
+      f.input :license, as: :select, collection: Resource::LICENSES.keys,
+                        hint: 'Creative Commons license, shown with the authors at the foot of each concepts card'
       f.input :slug, hint: 'Empty -> automatic from "title es" (slug an id for human readable links)'
       if current_user.ability.can?(:set_published, Resource)
         f.input :published
@@ -170,6 +172,9 @@ ActiveAdmin.register Resource do
             row :slug
             row :slug_en
             row :category
+            row :license do |resource|
+              link_to resource.license, resource.license_url, target: '_blank' if resource.license_url
+            end
             row :published
             row :redirect_url do |resource|
               link_to resource.redirect_url, resource.redirect_url, target: '_blank' if resource.redirected?

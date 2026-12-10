@@ -29,7 +29,21 @@ class Resource < ApplicationRecord
   has_many :concepts, -> { order(:position, :id) }, class_name: 'ResourceConcept', dependent: :destroy,
                       inverse_of: :resource
 
+  # Creative Commons licenses a resource can carry (#248): code => deed URL.
+  # The code is what is stored; the site names and links it in each language.
+  LICENSES = {
+    'CC-BY-4.0' => 'https://creativecommons.org/licenses/by/4.0/',
+    'CC-BY-SA-4.0' => 'https://creativecommons.org/licenses/by-sa/4.0/',
+    'CC-BY-NC-4.0' => 'https://creativecommons.org/licenses/by-nc/4.0/',
+    'CC-BY-NC-SA-4.0' => 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    'CC-BY-ND-4.0' => 'https://creativecommons.org/licenses/by-nd/4.0/',
+    'CC-BY-NC-ND-4.0' => 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    'CC0-1.0' => 'https://creativecommons.org/publicdomain/zero/1.0/'
+  }.freeze
+
   validates :format, presence: true
+  validates :license, inclusion: { in: LICENSES.keys, message: "must be one of #{LICENSES.keys.join(', ')}" },
+                      allow_blank: true
   validates :title_es, presence: true, length: { minimum: 2, maximum: 100 }
   validates :description_es, presence: true, length: { maximum: 220 }
   before_save :strip_slug
@@ -41,6 +55,8 @@ class Resource < ApplicationRecord
   def strip_slug
     slug&.strip!
   end
+
+  def license_url = LICENSES[license]
 
   def category_name
     category&.name
