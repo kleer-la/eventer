@@ -155,5 +155,25 @@ RSpec.describe 'Api::Contacts Webhook Integration', type: :request do
       Delayed::Worker.new.work_off
       expect(a_request(:post, webhook_url)).not_to have_been_made
     end
+
+    # The CRM answers 400 to a blank name or message, and Delayed::Job would
+    # spend all its retries on it: reject those here instead.
+    {
+      'a missing message' => { message: nil },
+      'an empty message' => { message: '' },
+      'a whitespace-only message' => { message: "  \n " },
+      'a whitespace-only name' => { name: '   ' }
+    }.each do |description, overrides|
+      it "rejects #{description} without saving the contact or calling the webhook" do
+        expect do
+          post '/api/contacts/contact_us', params: contact_us_params.merge(overrides).compact
+        end.not_to change(Contact, :count)
+
+        expect(response).to have_http_status(422)
+
+        Delayed::Worker.new.work_off
+        expect(a_request(:post, webhook_url)).not_to have_been_made
+      end
+    end
   end
 end

@@ -73,7 +73,7 @@ module Api
 
     class << self
       def valid_name?(name)
-        return false if name.to_s == ''
+        return false if name.blank?
 
         name = name.strip
         return false unless /^[a-z]+[A-Z]/.match(name).nil?
@@ -84,7 +84,7 @@ module Api
       end
 
       def valid_message?(msg, filter = 'http://')
-        return false if msg.to_s == ''
+        return false if msg.blank?
         return false if filter.split(',').map { |f| msg.include? f }.reduce(false) { |r, elem| r || elem }
 
         true
