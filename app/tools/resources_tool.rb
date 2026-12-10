@@ -37,7 +37,11 @@ class ResourcesTool < AuthenticatedTool
     glossary shown as a map of stages, one page per card). `concepts` is a
     list; each card is matched by slug + lang (lang defaults to 'es', slug to
     the name made into a slug) and created or updated with only the fields
-    given; `_destroy: true` deletes it. A new card needs name, stage and
+    given; `_destroy: true` deletes it (content and publisher roles only while
+    the resource is unpublished). `new_slug` renames the card found by slug +
+    lang and rewrites the related_slugs and [[slug]] marks of the cards of that
+    language that point to it; on a published resource the card's URL changes,
+    and the preview says so. A new card needs name, stage and
     definition, and goes last unless it has a position. Stages are free text,
     ordered by the first position of their cards. related_slugs must be cards
     of the same resource and language (cards created in the same call count).
@@ -62,9 +66,8 @@ class ResourcesTool < AuthenticatedTool
     Changing `published` needs publishing rights, as in the admin screens.
     get answers `url`: the resource's page on the website, or while it is
     unpublished its draft preview (/es/recursos/preview/<slug>, noindex), to
-    check it before publishing. A draft's concept cards have no page of their
-    own yet: the preview shows the map, and a card link answers 404 until the
-    resource is published.
+    check it before publishing; a draft's concept cards open inside that
+    preview too.
   MD
 
   arguments do
@@ -130,6 +133,7 @@ class ResourcesTool < AuthenticatedTool
       optional(:media).value(:string).description('Optional visual, Markdown or HTML (administrators only)')
       optional(:related_slugs).array(:string).description('Slugs of related cards; [] empties it')
       optional(:_destroy).filled(:bool).description('true deletes the card')
+      optional(:new_slug).filled(:string).description('Renames the card found by slug + lang, and what points to it')
     end.description('concepts: the cards to create, update or delete')
     %w[es en].each do |lang|
       optional(lang.to_sym).hash do

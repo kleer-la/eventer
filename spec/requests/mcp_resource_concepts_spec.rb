@@ -25,7 +25,7 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
     raw.present? ? JSON.parse(raw) : response.parsed_body
   end
 
-  it 'says how the site shows each card field, and that a draft\'s cards have no page yet' do
+  it 'says how the site shows each card field, and where a draft is read' do
     expect(ResourcesTool.description).to include('plain text', 'no HTML', 'Markdown', '/recursos/preview/')
   end
 
@@ -157,7 +157,66 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
 
       expect(concepts([{ slug: 'token', practice: 'Nuevo' }], confirm: true)['status']).to eq('saved')
       expect(concepts([{ slug: 'token', media: '<div>x</div>' }])['errors'].join).to include('media')
-      expect(concepts([{ slug: 'token', _destroy: true }])['errors'].join).to include('delete')
+      expect(concepts([{ slug: 'token', _destroy: true }])['errors'].join).to include('delete', 'published')
+    end
+
+    # Fixing a draft took an administrator: a renamed card left its old copy
+    # behind (eventer#245). Once the resource is out, deleting stays theirs.
+    it 'deletes a card while the resource is unpublished' do
+      resource.update!(published: false)
+      create(:resource_concept, resource:, slug: 'token')
+
+      result = concepts([{ slug: 'token', _destroy: true }], confirm: true)
+
+      expect(result['status']).to eq('saved')
+      expect(resource.concepts.reload).to be_empty
+    end
+  end
+
+  # Renaming a card was create + delete, and every card pointing to the old
+  # slug kept pointing there (eventer#245).
+  describe 'new_slug' do
+    before do
+      create(:resource_concept, resource:, slug: 'token', position: 1)
+      create(:resource_concept, resource:, slug: 'tokenizador', position: 3)
+      create(:resource_concept, resource:, slug: 'contexto', position: 2, related_slugs: 'token',
+                                definition: 'Se mide en [[token]] y en [[token|tokens]], no en [[tokenizador]].')
+      create(:resource_concept, resource:, slug: 'token', lang: 'en', position: 1)
+      create(:resource_concept, resource:, slug: 'context', lang: 'en', position: 2, related_slugs: 'token',
+                                definition: 'Counted in [[token|tokens]].')
+    end
+
+    it 'renames a card and what points to it in its language, keeping the card' do
+      id = resource.concepts.find_by(slug: 'token', lang: 'es').id
+
+      preview = concepts([{ slug: 'token', new_slug: 'unidad-de-texto' }])
+      expect(preview['concepts'].first).to include('slug' => 'unidad-de-texto', 'action' => 'rename')
+      expect(preview['concepts'].first['renamed_in']).to eq(['contexto'])
+      expect(resource.concepts.find_by(id:).slug).to eq('token')
+
+      concepts([{ slug: 'token', new_slug: 'unidad-de-texto' }], confirm: true)
+
+      expect(resource.concepts.find_by(id:).slug).to eq('unidad-de-texto')
+      contexto = resource.concepts.find_by(slug: 'contexto')
+      expect(contexto.related).to eq(['unidad-de-texto'])
+      expect(contexto.definition)
+        .to eq('Se mide en [[unidad-de-texto]] y en [[unidad-de-texto|tokens]], no en [[tokenizador]].')
+      english = resource.concepts.find_by(slug: 'context', lang: 'en')
+      expect([english.related, english.definition]).to eq([['token'], 'Counted in [[token|tokens]].'])
+    end
+
+    it 'saves nothing when the new slug is taken or the card does not exist' do
+      expect(concepts([{ slug: 'token', new_slug: 'contexto' }], confirm: true)['errors'].join).to include('contexto')
+      expect(concepts([{ slug: 'nada', new_slug: 'algo' }], confirm: true)['errors'].join).to include('nada')
+      expect(resource.concepts.where(lang: 'es').pluck(:slug)).to contain_exactly('token', 'tokenizador', 'contexto')
+    end
+
+    it 'warns that a published card changes URL' do
+      warnings = concepts([{ slug: 'token', new_slug: 'unidad-de-texto' }])['warnings'].join
+      expect(warnings).to include('/recursos/', 'token', 'unidad-de-texto')
+
+      resource.update!(published: false)
+      expect(concepts([{ slug: 'token', new_slug: 'unidad-de-texto' }])['warnings'].join).not_to include('URL')
     end
   end
 end

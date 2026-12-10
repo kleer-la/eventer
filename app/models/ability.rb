@@ -40,6 +40,8 @@ class Ability
       can %i[create update], CONTENT_MODELS
       can :manage, ActiveAdmin::Page, name: 'Images', namespace_name: 'admin'
       can :manage, :images
+      # A draft's cards are theirs to fix; a published resource's stay put.
+      can :destroy, ResourceConcept, resource: { published: false }
 
       # Cannot set publishing fields
       cannot :set_include_in_catalog, EventType
@@ -51,6 +53,7 @@ class Ability
       can %i[create update], CONTENT_MODELS
       can :manage, ActiveAdmin::Page, name: 'Images', namespace_name: 'admin'
       can :manage, :images
+      can :destroy, ResourceConcept, resource: { published: false }
       can :set_include_in_catalog, EventType
       can :set_published, PUBLISHED_MODELS
     end

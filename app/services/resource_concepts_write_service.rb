@@ -7,7 +7,8 @@
 #
 # related_slugs and the links marked in the text ([[slug]]) are checked in a
 # second pass, once every card of the call exists, so new cards can point at
-# each other.
+# each other. new_slug renames a card and rewrites what points to it in the
+# same language: related_slugs and the [[slug]] marks of every card.
 class ResourceConceptsWriteService
   FIELDS = %i[position name question stage definition analogy misconception correction practice media].freeze
   LONG = %w[definition analogy misconception correction practice media].freeze
@@ -18,6 +19,7 @@ class ResourceConceptsWriteService
     @entries = Array(concepts).map { |entry| entry.to_h.symbolize_keys }
     @errors = []
     @results = []
+    @renames = []
   end
 
   def call(confirm: false)
@@ -39,7 +41,9 @@ class ResourceConceptsWriteService
     @errors << 'Nothing to do: pass `concepts`, a list of cards.' if @entries.empty?
     @errors << 'Your role cannot edit resources.' unless @ability.can?(:update, Resource)
     @errors << 'Only administrators can set `media` (it takes HTML).' if refused_media?
-    @errors << 'Your role cannot delete concepts (_destroy).' if refused_destroy?
+    if refused_destroy?
+      @errors << 'Your role can delete concepts (_destroy) only while the resource is not published.'
+    end
     @errors.any?
   end
 
@@ -48,7 +52,7 @@ class ResourceConceptsWriteService
   end
 
   def refused_destroy?
-    @entries.any? { |e| e[:_destroy] } && !@ability.can?(:destroy, ResourceConcept)
+    @entries.any? { |e| e[:_destroy] } && !@ability.can?(:destroy, ResourceConcept.new(resource: @resource))
   end
 
   def apply
@@ -59,15 +63,52 @@ class ResourceConceptsWriteService
   def upsert(entry)
     concept = find_concept(entry)
     return destroy(concept) if entry[:_destroy]
+    return missing(concept, 'rename') if entry[:new_slug].present? && concept.new_record?
+    return taken(concept, entry[:new_slug]) if taken?(concept, entry[:new_slug])
 
     action = concept.new_record? ? 'create' : 'update'
     concept.assign_attributes(entry.slice(*FIELDS))
+    old_slug = rename(concept, entry[:new_slug]) if entry[:new_slug].present?
     concept.position = next_position(concept.lang) if concept.new_record? && entry[:position].nil?
     concept.defer_link_check = true
     return invalid(concept) unless concept.save
 
-    @results << { slug: concept.slug, lang: concept.lang, action:, changes: shown(concept.saved_changes) }
+    result = { slug: concept.slug, lang: concept.lang, action:, changes: shown(concept.saved_changes) }
+    result.merge!(action: 'rename', from: old_slug, renamed_in: repoint(concept, old_slug)) if old_slug
+    @results << result
     [concept, entry]
+  end
+
+  # Gives the card its new slug, and its own marks pointing to itself; answers
+  # the old slug.
+  def rename(concept, new_slug)
+    old_slug = concept.slug
+    concept.slug = new_slug.to_s.parameterize
+    rewrite(concept, old_slug, concept.slug)
+    @renames << [concept.lang, old_slug, concept.slug]
+    old_slug
+  end
+
+  # The other cards of the language that relate or link to the old slug, now
+  # pointing to the new one; answers their slugs.
+  def repoint(concept, old_slug)
+    @resource.concepts.where(lang: concept.lang).where.not(id: concept.id).filter_map do |card|
+      next unless rewrite(card, old_slug, concept.slug)
+
+      card.defer_link_check = true
+      card.save ? card.slug : invalid(card)
+    end
+  end
+
+  def rewrite(card, old_slug, new_slug)
+    mark = /\[\[\s*#{Regexp.escape(old_slug)}\s*(\|[^\]]*)?\]\]/
+    if card.related.include?(old_slug)
+      card.related_slugs = card.related.map { |s| s == old_slug ? new_slug : s }.join(',')
+    end
+    ResourceConcept::LINKABLE_FIELDS.each do |field|
+      card[field] = card[field].to_s.gsub(mark) { "[[#{new_slug}#{Regexp.last_match(1)}]]" } if card[field]
+    end
+    card.changed?
   end
 
   def find_concept(entry)
@@ -84,9 +125,27 @@ class ResourceConceptsWriteService
     result[:changes].merge!(shown(concept.saved_changes))
   end
 
+  def taken?(concept, new_slug)
+    return false if new_slug.blank?
+
+    slug = new_slug.to_s.parameterize
+    slug != concept.slug && @resource.concepts.exists?(lang: concept.lang, slug:)
+  end
+
+  def taken(concept, new_slug)
+    @errors << "#{concept.slug} (#{concept.lang}): cannot rename it to #{new_slug.to_s.parameterize}, " \
+               'another card of this language has that slug'
+    nil
+  end
+
+  def missing(concept, verb)
+    @errors << "#{concept.slug} (#{concept.lang}): no such concept to #{verb}"
+    nil
+  end
+
   def destroy(concept)
     if concept.new_record?
-      @errors << "#{concept.slug} (#{concept.lang}): no such concept to delete"
+      missing(concept, 'delete')
     else
       concept.destroy!
       @results << { slug: concept.slug, lang: concept.lang, action: 'destroy' }
@@ -114,7 +173,18 @@ class ResourceConceptsWriteService
     unless @resource.concepts?
       warnings << "The resource's format is '#{@resource.format}': the site shows cards only for format 'concepts'."
     end
-    warnings + dangling_relations
+    warnings + moved_pages + dangling_relations
+  end
+
+  # A published card lives at its own URL on the site, which a rename changes.
+  def moved_pages
+    return [] unless @resource.published
+
+    @renames.map do |lang, old_slug, new_slug|
+      base = "/#{lang}/#{lang == 'es' ? 'recursos' : 'resources'}/#{@resource.slug}"
+      "#{old_slug} (#{lang}) moves from #{base}/#{old_slug} to #{base}/#{new_slug}: the old URL answers 404, " \
+        'so outside links to it break.'
+    end
   end
 
   # A card deleted in this call may still be related to, or linked from the
