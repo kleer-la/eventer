@@ -57,6 +57,14 @@ class RecommendationService
     { status: 'saved', action: 'removed', source: describe(source), removed: describe_link(link) }
   end
 
+  # The entity a type and an identifier name, or nil with the reason in errors.
+  def entity(type, identifier) = find(type, identifier, TARGET_TYPES)
+
+  def describe(record) = { type: record.class.name, id: record.id, label: record.try(:title) || record.try(:name),
+                           slug: record.try(:slug) }.compact
+
+  def errors = @errors ||= []
+
   private
 
   def already_recommended(existing)
@@ -122,11 +130,6 @@ class RecommendationService
     column ? model.find_by(column => identifier) : nil
   end
 
-  def describe(record)
-    { type: record.class.name, id: record.id, label: record.try(:title) || record.try(:name),
-      slug: record.try(:slug) }.compact
-  end
-
   def describe_link(link)
     { target_type: link.target_type, target_id: link.target_id,
       target: link.target && describe(link.target)[:label],
@@ -135,6 +138,4 @@ class RecommendationService
   end
 
   def error = { status: 'error', errors: errors }
-
-  def errors = @errors ||= []
 end

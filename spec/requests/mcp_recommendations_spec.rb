@@ -205,6 +205,59 @@ RSpec.describe 'MCP recommendation tools', type: :request do
     end
   end
 
+  # Retiring a content means finding everything that points at it: the cards
+  # that recommend it and the links written inside other contents (#247).
+  describe 'referrers' do
+    let(:resource) { create(:resource, title_es: 'Canvas recomendado', slug: 'canvas') }
+
+    it 'lists who recommends the target and where its page is linked from a text' do
+      create(:recommended_content, source: article, target: resource, relevance_order: 120)
+      linking = create(:article, title: 'Enlaza',
+                                 body: '<p>Mirá <a href="https://www.kleer.la/es/recursos/canvas">el canvas</a>.</p>')
+      create(:article, title: 'Otro', body: '<a href="/es/recursos/canvas-dos">no es este</a>')
+      page = create(:page, name: 'Membresía', lang: :es, template: 'flagship')
+      section = Section.create!(page:, title: 'Recursos', content: 'Ver /es/recursos/canvas?x=1')
+      area = create(:service_area, name: 'Cambio Organizacional')
+      area.update!(description: '<div>Usá el <a href="/es/recursos/canvas">canvas</a></div>')
+
+      result = call_tool('recommendations', { operation: 'referrers', target_type: 'Resource', target_id: 'canvas' })
+
+      expect(result['target']).to include('type' => 'Resource', 'slug' => 'canvas')
+      expect(result['recommended_by']).to contain_exactly(
+        include('type' => 'Article', 'id' => article.id, 'relevance_order' => 120, 'level' => 'intermediate')
+      )
+      mentions = result['mentioned_in'].map { |m| m.values_at('type', 'id', 'field') }
+      expect(mentions).to contain_exactly(['Article', linking.id, 'body'], ['Section', section.id, 'content'],
+                                          ['ServiceArea', area.id, 'description'])
+      expect(result['mentioned_in'].find { |m| m['type'] == 'Section' }).to include('page_id' => page.id)
+      expect(result['mentioned_in'].find { |m| m['type'] == 'Article' }['fragment']).to include('/es/recursos/canvas')
+      expect(result['searched_for']).to include('/recursos/canvas')
+    end
+
+    it 'finds any slug or URL inside the texts' do
+      linking = create(:article, title: 'Enlaza', description: 'Ver https://otro.sitio/guia-xyz para más')
+      concept = create(:resource_concept, resource:, definition: 'Como dice guia-xyz')
+
+      result = call_tool('recommendations', { operation: 'referrers', text: 'guia-xyz' })
+
+      expect(result).not_to have_key('recommended_by')
+      expect(result['mentioned_in'].map { |m| m.values_at('type', 'id', 'field') })
+        .to contain_exactly(['Article', linking.id, 'description'], ['ResourceConcept', concept.id, 'definition'])
+    end
+
+    it 'asks for a target or a text' do
+      result = call_tool('recommendations', { operation: 'referrers' })
+
+      expect(result['errors'].join).to match(/target_type.*target_id.*or text/)
+    end
+
+    it 'still asks for the source to list what it recommends' do
+      result = call_tool('recommendations', { operation: 'list' })
+
+      expect(result['errors'].join).to match(/source_type/)
+    end
+  end
+
   describe 'permissions' do
     let(:user) { create(:content_user) }
 
