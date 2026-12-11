@@ -197,6 +197,8 @@ ActiveAdmin.register_page 'Images' do
     convert_to_webp = params[:image][:convert_to_webp] == '1'
 
     begin
+      # Only the image bucket sits behind the CDN.
+      replacing = @image_bucket == 'image' && store.exists?(img_name, @image_bucket)
       # Upload original image
       @public_url = store.upload(file.tempfile, img_name, @image_bucket)
       uploaded_files = [img_name]
@@ -229,7 +231,8 @@ ActiveAdmin.register_page 'Images' do
       else
         flash[:notice] = 'Image successfully uploaded'
       end
-      
+      flash[:notice] += ". #{CdnInvalidation.call(uploaded_files)}" if replacing
+
       redirect_to admin_images_show_path(bucket: @image_bucket, key: img_name)
     rescue StandardError => e
       flash[:error] = "Error uploading image: #{e.message}"
@@ -267,6 +270,7 @@ ActiveAdmin.register_page 'Images' do
     begin
       store.delete(@image_key, @image_bucket)
       flash[:notice] = 'Image successfully deleted'
+      flash[:notice] += ". #{CdnInvalidation.call([@image_key])}" if @image_bucket == 'image'
     rescue StandardError => e
       flash[:error] = "Error deleting image: #{e.message}"
     end

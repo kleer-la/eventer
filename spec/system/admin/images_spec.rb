@@ -103,6 +103,22 @@ RSpec.describe 'Admin Images', type: :system do
       expect(page).to have_content('WebP conversion failed')
       expect(FileStoreService.current).to have_received(:upload).with(anything, 'portada.png', 'image')
     end
+
+    # The CDN would keep the old file for up to 24 h (#246).
+    it 'tells the CDN to drop an image replaced under the same name, and only then' do
+      cdn = Aws::CloudFront::Client.new(stub_responses: true)
+      stub_const('ENV', ENV.to_h.merge(CdnInvalidation::DISTRIBUTION_ENV => 'E123'))
+      CdnInvalidation.client = cdn
+      FileStoreService.create_null(exists: { 'portada.png' => true })
+
+      click_button 'Upload Image'
+
+      expect(page).to have_content('The CDN was told to drop its old copy')
+      expect(cdn.api_requests.first[:params][:invalidation_batch][:paths][:items])
+        .to contain_exactly('/portada.png', '/portada.webp')
+    ensure
+      CdnInvalidation.client = nil
+    end
   end
 
   describe 'usage page' do

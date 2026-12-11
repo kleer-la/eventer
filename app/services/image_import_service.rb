@@ -46,9 +46,7 @@ class ImageImportService
 
     return preview(file_name, content_type, body.bytesize, replacing) unless confirm
 
-    { status: 'saved', file_name: file_name, url: upload(body, file_name),
-      bytes: body.bytesize, content_type: content_type, replaced: replacing, **@size }
-      .merge(webp_twin(body, file_name, content_type))
+    store_image(body, file_name, content_type, replacing)
   rescue FetchError => e
     { status: 'error', errors: [e.message] }
   rescue Aws::Errors::ServiceError => e
@@ -59,13 +57,17 @@ class ImageImportService
 
   private
 
+  # A replaced image is also dropped from the CDN, or it would keep the old one.
+  def store_image(body, file_name, content_type, replacing)
+    saved = { status: 'saved', file_name: file_name, url: upload(body, file_name),
+              bytes: body.bytesize, content_type: content_type, replaced: replacing, **@size }
+            .merge(webp_twin(body, file_name, content_type))
+    replacing ? saved.merge(cdn: CdnInvalidation.call([file_name, saved[:webp_file_name]])) : saved
+  end
+
   def preview(file_name, content_type, bytes, replacing)
     warnings = []
-    if replacing
-      warnings << "#{file_name} already exists and would be replaced. Pages that load it through the CDN " \
-                  '(d3vnsn21cv5bcd.cloudfront.net) may show the previous version for up to 24 h, and a ?v= ' \
-                  'does not get around it: to show it now, upload it with a new name and point the content at it.'
-    end
+    warnings << replacing_warning(file_name) if replacing
     if content_type == 'image/gif'
       warnings << 'Animated GIFs are stored as-is: no WebP conversion, so the file stays heavy.'
     end
@@ -74,6 +76,17 @@ class ImageImportService
       url: FileStoreService.image_url(file_name, 'image'), warnings: warnings,
       also_stores: (webp_name(file_name) if converts?(content_type)),
       note: 'Nothing was stored. Call again with confirm=true to upload it.' }.compact
+  end
+
+  def replacing_warning(file_name)
+    if CdnInvalidation.configured?
+      return "#{file_name} already exists and would be replaced everywhere it is used. The CDN is told to drop " \
+             'its old copy, so the new version shows within a few minutes.'
+    end
+
+    "#{file_name} already exists and would be replaced. Pages that load it through the CDN " \
+      '(d3vnsn21cv5bcd.cloudfront.net) may show the previous version for up to 24 h, and a ?v= ' \
+      'does not get around it: to show it now, upload it with a new name and point the content at it.'
   end
 
   def converts?(content_type)

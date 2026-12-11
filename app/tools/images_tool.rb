@@ -36,7 +36,9 @@ class ImagesTool < AuthenticatedTool
     steps: confirm=false (the default) fetches it, checks type and size and
     reports what would be stored; confirm=true uploads. Replacing an existing
     name needs overwrite=true, and replacing an image in use changes it
-    everywhere at once — check with find_usage first. A PNG or JPEG also gets
+    everywhere at once — check with find_usage first; the answer's `cdn` says
+    whether the CDN was told to drop its old copy (it shows the new one within
+    minutes) or may keep the old one for up to 24 h. A PNG or JPEG also gets
     a WebP twin (same name, .webp) unless convert_to_webp=false; GIFs are stored
     as they are, so an animated one keeps its animation and its weight.
     `path` may include folders (news/foto.png). The preview gives width and
@@ -140,7 +142,7 @@ class ImagesTool < AuthenticatedTool
     end
 
     FileStoreService.current.delete(key)
-    answer.merge(status: 'deleted', note: 'The CDN may keep serving it for up to 24 h.').to_json
+    answer.merge(status: 'deleted', cdn: CdnInvalidation.call([key])).to_json
   end
 
   def upload(url: nil, path: nil, overwrite: false, convert_to_webp: true, max_width: nil, confirm: false, **)

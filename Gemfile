@@ -104,6 +104,7 @@ gem 'omniauth-google-oauth2'
 gem 'omniauth-rails_csrf_protection'
 gem 'fast-mcp'
 
+gem 'aws-sdk-cloudfront', '~> 1.0'
 gem 'aws-sdk-s3', '~> 1.0'
 gem 'mini_magick'
 

@@ -218,6 +218,60 @@ RSpec.describe 'MCP image tools', type: :request do
       expect(result['warnings'].join).to include('would be replaced', 'CDN', '24 h', 'new name')
     end
 
+    # The CDN keeps an image for up to 24 h: a replacement only shows at once
+    # if the CDN is told to drop its copy (#246).
+    context 'with the CDN configured' do
+      let(:cdn) { Aws::CloudFront::Client.new(stub_responses: true) }
+
+      before do
+        stub_const('ENV', ENV.to_h.merge(CdnInvalidation::DISTRIBUTION_ENV => 'E123'))
+        CdnInvalidation.client = cdn
+      end
+
+      after { CdnInvalidation.client = nil }
+
+      def invalidated
+        cdn.api_requests.flat_map { |r| r[:params][:invalidation_batch][:paths][:items] }
+      end
+
+      it 'tells the CDN to drop the replaced image, and says so beforehand' do
+        FileStoreService.create_null(exists: { 'news/vieja portada.png' => true })
+        png = "\x89PNG\r\n\x1A\n".b + ('x' * 40)
+        stub_request(:get, source).to_return(body: png)
+        args = { operation: 'upload', url: source, path: 'news/vieja portada.png', overwrite: true,
+                 convert_to_webp: false }
+
+        preview = call_tool('images', args)
+        expect(preview['warnings'].join).to include('would be replaced', 'CDN', 'minutes')
+        expect(cdn.api_requests).to be_empty
+
+        result = call_tool('images', args.merge(confirm: true))
+        expect(result).to include('status' => 'saved', 'replaced' => true)
+        expect(result['cdn']).to include('minutes')
+        expect(invalidated).to contain_exactly('/news/vieja+portada.png', '/news/vieja%20portada.png')
+        expect(cdn.api_requests.first[:params][:distribution_id]).to eq('E123')
+      end
+
+      it 'leaves the CDN alone for a new name' do
+        result = call_tool('images', { operation: 'upload', url: source, confirm: true })
+
+        expect(result['status']).to eq('saved')
+        expect(result).not_to have_key('cdn')
+        expect(cdn.api_requests).to be_empty
+      end
+
+      it 'says the old copy may linger when the CDN refuses' do
+        cdn.stub_responses(:create_invalidation, 'AccessDenied')
+        FileStoreService.create_null(exists: { 'ya-esta.gif' => true })
+
+        result = call_tool('images', { operation: 'upload', url: source, path: 'ya-esta.gif', overwrite: true,
+                                       confirm: true })
+
+        expect(result['status']).to eq('saved')
+        expect(result['cdn']).to include('24 h')
+      end
+    end
+
     it 'trusts the bytes, not the header: a page claiming to be a GIF is refused' do
       stub_request(:get, source).to_return(body: '<html>Not a GIF at all</html>',
                                            headers: { 'Content-Type' => 'image/gif' })
@@ -366,6 +420,21 @@ RSpec.describe 'MCP image tools', type: :request do
       result = call_tool('images', { operation: 'delete', image: 'news/vieja portada.jpg', confirm: true })
       expect(result).to include('status' => 'deleted', 'file_name' => 'news/vieja portada.jpg')
       expect(FileStoreService.current).to have_received(:delete).with('news/vieja portada.jpg')
+    end
+
+    it 'tells the CDN to drop a deleted image' do
+      cdn = Aws::CloudFront::Client.new(stub_responses: true)
+      stub_const('ENV', ENV.to_h.merge(CdnInvalidation::DISTRIBUTION_ENV => 'E123'))
+      CdnInvalidation.client = cdn
+
+      result = call_tool('images', { operation: 'delete', image: 'news/vieja portada.jpg', confirm: true })
+
+      expect(result['status']).to eq('deleted')
+      expect(result['cdn']).to include('minutes')
+      expect(cdn.api_requests.first[:params][:invalidation_batch][:paths][:items])
+        .to include('/news/vieja+portada.jpg')
+    ensure
+      CdnInvalidation.client = nil
     end
 
     it 'refuses an image in use, saying where, however its URL was written' do
