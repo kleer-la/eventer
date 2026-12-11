@@ -40,15 +40,8 @@ class ResourceConceptsWriteService
   def refused?
     @errors << 'Nothing to do: pass `concepts`, a list of cards.' if @entries.empty?
     @errors << 'Your role cannot edit resources.' unless @ability.can?(:update, Resource)
-    @errors << 'Only administrators can set `media` (it takes HTML).' if refused_media?
-    if refused_destroy?
-      @errors << 'Your role can delete concepts (_destroy) only while the resource is not published.'
-    end
+    @errors << 'Your role can delete concepts (_destroy) only while the resource is not published.' if refused_destroy?
     @errors.any?
-  end
-
-  def refused_media?
-    @entries.any? { |e| e.key?(:media) } && !@ability.can?(:set_media, ResourceConcept)
   end
 
   def refused_destroy?

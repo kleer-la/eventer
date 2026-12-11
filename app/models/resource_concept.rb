@@ -10,6 +10,9 @@ class ResourceConcept < ApplicationRecord
   LINKABLE_FIELDS = %i[definition analogy misconception correction practice].freeze
   LINK_HINT = 'Enlace a otra ficha: [[slug]] muestra su nombre, [[slug|texto]] muestra el texto'
   LINK_MARK = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/
+  # The site renders media as is, Markdown first (#245): what it renders is
+  # what MediaHtmlPolicy checks.
+  MEDIA_MARKDOWN = Redcarpet::Markdown.new(Redcarpet::Render::HTML.new(hard_wrap: true), autolink: true)
 
   belongs_to :resource, touch: true
   extend FriendlyId
@@ -19,6 +22,7 @@ class ResourceConcept < ApplicationRecord
   validates :lang, inclusion: { in: LANGS }
   validates :slug, uniqueness: { scope: %i[resource_id lang] }
   validate :related_concepts_exist
+  validate :media_runs_no_code, if: :media_changed?
   validate :linked_concepts_exist, unless: :defer_link_check
 
   # Loading several cards in one call, the links are checked once all of them
@@ -83,6 +87,14 @@ class ResourceConcept < ApplicationRecord
       next if missing.empty?
 
       errors.add(field, "enlaza a conceptos que no son de este recurso en '#{lang}': #{missing.join(', ')}")
+    end
+  end
+
+  def media_runs_no_code
+    return if media.blank?
+
+    MediaHtmlPolicy.violations(MEDIA_MARKDOWN.render(media)).each do |problem|
+      errors.add(:media, "cannot have #{problem}")
     end
   end
 end

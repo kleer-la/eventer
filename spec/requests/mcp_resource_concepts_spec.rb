@@ -152,12 +152,37 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
   context 'with a content user' do
     let(:user) { create(:content_user) }
 
-    it 'edits the text of a card but not its HTML media, nor deletes it' do
+    it 'edits the text of a card but does not delete it from a published resource' do
       create(:resource_concept, resource:, slug: 'token')
 
       expect(concepts([{ slug: 'token', practice: 'Nuevo' }], confirm: true)['status']).to eq('saved')
-      expect(concepts([{ slug: 'token', media: '<div>x</div>' }])['errors'].join).to include('media')
       expect(concepts([{ slug: 'token', _destroy: true }])['errors'].join).to include('delete', 'published')
+    end
+
+    # Media was for administrators only, because the site renders its HTML as
+    # is (eventer#245). Now anyone who edits cards loads it, and what could
+    # run code is refused for everyone.
+    it 'sets the media of a card: HTML, SVG and CSS, but nothing that runs code' do
+      card = create(:resource_concept, resource:, slug: 'token')
+      media = '<style>.t span{background:#eef}</style><div class="t" style="display:flex"><span>to</span></div>' \
+              '<svg viewBox="0 0 4 4"><circle cx="2" cy="2" r="1"/></svg>'
+
+      expect(concepts([{ slug: 'token', media: }], confirm: true)['status']).to eq('saved')
+      expect(card.reload.media).to eq(media)
+
+      result = concepts([{ slug: 'token', media: '<img src="/a.png" onerror="alert(1)"><script>x()</script>' }],
+                        confirm: true)
+      expect(result['status']).to eq('invalid')
+      expect(result['errors'].join).to include('token', 'onerror', '<script>')
+      expect(card.reload.media).to eq(media)
+    end
+
+    it 'checks a Markdown link the way the site renders it' do
+      create(:resource_concept, resource:, slug: 'token')
+
+      result = concepts([{ slug: 'token', media: '[clic](javascript:alert(1))' }])
+
+      expect(result['errors'].join).to include('href=')
     end
 
     # Fixing a draft took an administrator: a renamed card left its old copy

@@ -77,4 +77,26 @@ RSpec.describe 'Admin concepts of a resource', type: :system do
     expect(page).to have_content('nada')
     expect(resource.concepts.first.practice).to be_blank
   end
+
+  # Media was for administrators only; now content loads it too, so the admin
+  # view, where a script would run with the admin's session, cleans it (#245).
+  it 'lets a content user load the media of a card and shows it cleaned in the admin' do
+    sign_in create(:content_user)
+    card = resource.concepts.first
+
+    visit edit_admin_resource_resource_concept_path(resource, card)
+    fill_in 'Media', with: '<div class="toks"><span>to</span></div><img src="/a.png" onerror="alert(1)">'
+    find('input[type=submit]').click
+    expect(page).to have_content('onerror')
+    expect(card.reload.media).to be_blank
+
+    fill_in 'Media', with: '<div class="toks"><span>to</span></div>'
+    find('input[type=submit]').click
+    expect(card.reload.media).to eq('<div class="toks"><span>to</span></div>')
+
+    card.update_column(:media, '<div class="toks"><span>to</span></div><script>alert(1)</script>') # saved before #245
+    visit admin_resource_resource_concept_path(resource, card)
+    expect(page).to have_css('.toks span', text: 'to')
+    expect(page).to have_no_css('script', visible: :all, text: 'alert(1)')
+  end
 end

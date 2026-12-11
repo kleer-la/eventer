@@ -16,12 +16,8 @@ ActiveAdmin.register ResourceConcept do
   end
   config.sort_order = 'position_asc'
 
-  permit_params do
-    params = %i[lang position slug name question stage definition analogy misconception
-                correction practice related_slugs]
-    params << :media if current_user.ability.can?(:set_media, ResourceConcept)
-    params
-  end
+  permit_params :lang, :position, :slug, :name, :question, :stage, :definition, :analogy, :misconception,
+                :correction, :practice, :related_slugs, :media
 
   breadcrumb do
     [link_to('Resources', admin_resources_path),
@@ -58,7 +54,11 @@ ActiveAdmin.register ResourceConcept do
       row :misconception
       row :correction
       row :practice
-      row(:media) { |concept| concept.media.present? ? markdown(concept.media) : nil }
+      # Shown inside the admin, where a script would run with the admin's
+      # session: cleaned even though saving already refuses it (#245).
+      row(:media) do |concept|
+        concept.media.present? ? MediaHtmlPolicy.clean(markdown(concept.media)).html_safe : nil
+      end
       row :related_slugs
       row :updated_at
     end
@@ -79,9 +79,9 @@ ActiveAdmin.register ResourceConcept do
       f.input :misconception, hint: "El malentendido (se muestra tachado). #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
       f.input :correction, hint: "Lo que es cierto en su lugar. #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
       f.input :practice, hint: "Qué cambia en la práctica. #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
-      if current_user.ability.can?(:set_media, ResourceConcept)
-        f.input :media, input_html: { rows: 6 }, hint: 'Optional visual: Markdown or HTML'
-      end
+      f.input :media, input_html: { rows: 6 },
+                      hint: 'Optional visual: Markdown or HTML, SVG and CSS. No scripts, frames, forms, ' \
+                            'event handlers (onclick…) or javascript: links'
       f.input :related_slugs, hint: 'Slugs of concepts of this resource and language, separated by commas'
     end
     options = helpers.safe_join(stages.map { |stage| helpers.tag.option(value: stage) })

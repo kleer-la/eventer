@@ -52,8 +52,10 @@ class ResourcesTool < AuthenticatedTool
     slugs, and the error names the card, the field and the slug.
     The site shows name, question, stage and those five fields as plain text:
     no HTML (it shows escaped) and no Markdown or line breaks — [[slug]] is the
-    only markup. `media` takes Markdown or HTML for a visual and only
-    administrators set it.
+    only markup. `media` takes Markdown or HTML for a visual — SVG, inline
+    styles and <style> included — and the site renders it as is, so what runs
+    code is refused: <script>, frames, forms, event handlers (onclick…),
+    javascript: or non-image data: URLs, CSS @import or expression().
     One bad card saves nothing.
 
     Fields ending in _es and _en are the Spanish and English sides of the same
@@ -134,7 +136,7 @@ class ResourcesTool < AuthenticatedTool
       optional(:misconception).value(:string).description('The common misunderstanding (shown struck through)')
       optional(:correction).value(:string).description('What is true instead')
       optional(:practice).value(:string).description('What changes in practice')
-      optional(:media).value(:string).description('Optional visual, Markdown or HTML (administrators only)')
+      optional(:media).value(:string).description('Optional visual: Markdown, HTML, SVG or CSS; nothing that runs code')
       optional(:related_slugs).array(:string).description('Slugs of related cards; [] empties it')
       optional(:_destroy).filled(:bool).description('true deletes the card')
       optional(:new_slug).filled(:string).description('Renames the card found by slug + lang, and what points to it')
