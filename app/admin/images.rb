@@ -270,7 +270,7 @@ ActiveAdmin.register_page 'Images' do
     begin
       store.delete(@image_key, @image_bucket)
       flash[:notice] = 'Image successfully deleted'
-      flash[:notice] += ". #{CdnInvalidation.call([@image_key])}" if @image_bucket == 'image'
+      flash[:notice] += ". #{CdnInvalidation.call([@image_key], deleted: true)}" if @image_bucket == 'image'
     rescue StandardError => e
       flash[:error] = "Error deleting image: #{e.message}"
     end

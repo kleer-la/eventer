@@ -142,7 +142,7 @@ class ImagesTool < AuthenticatedTool
     end
 
     FileStoreService.current.delete(key)
-    answer.merge(status: 'deleted', cdn: CdnInvalidation.call([key])).to_json
+    answer.merge(status: 'deleted', cdn: CdnInvalidation.call([key], deleted: true)).to_json
   end
 
   def upload(url: nil, path: nil, overwrite: false, convert_to_webp: true, max_width: nil, confirm: false, **)

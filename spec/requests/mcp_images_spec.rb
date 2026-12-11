@@ -430,7 +430,8 @@ RSpec.describe 'MCP image tools', type: :request do
       result = call_tool('images', { operation: 'delete', image: 'news/vieja portada.jpg', confirm: true })
 
       expect(result['status']).to eq('deleted')
-      expect(result['cdn']).to include('minutes')
+      expect(result['cdn']).to include('stops being served', 'minutes')
+      expect(result['cdn']).not_to include('new version')
       expect(cdn.api_requests.first[:params][:invalidation_batch][:paths][:items])
         .to include('/news/vieja+portada.jpg')
     ensure

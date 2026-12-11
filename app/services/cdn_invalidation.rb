@@ -20,22 +20,27 @@ class CdnInvalidation
     def configured? = ENV[DISTRIBUTION_ENV].present?
 
     # Returns a sentence for the person who changed the images: whether the
-    # CDN was told, or why the old copy may still show.
-    def call(keys)
+    # CDN was told, or why the old copy may still show. `deleted` says the
+    # files are gone, so there is no new version to show.
+    def call(keys, deleted: false)
       return "#{LINGERS} (no CDN is configured here)." unless configured?
 
-      paths = keys.compact.flat_map { |key| paths_for(key) }.uniq
-      client.create_invalidation(distribution_id: ENV.fetch(DISTRIBUTION_ENV), invalidation_batch: {
-                                   paths: { quantity: paths.size, items: paths },
-                                   caller_reference: SecureRandom.uuid
-                                 })
-      'The CDN was told to drop its old copy: the new version shows everywhere within a few minutes.'
+      invalidate(keys.compact.flat_map { |key| paths_for(key) }.uniq)
+      outcome = deleted ? 'it stops being served' : 'the new version shows everywhere'
+      "The CDN was told to drop its old copy: #{outcome} within a few minutes."
     rescue Aws::Errors::ServiceError => e
       Rails.logger.warn "CDN invalidation failed for #{keys.inspect}: #{e.message}"
       "#{LINGERS}: the CDN refused to drop it (#{e.class.name.demodulize})."
     end
 
     private
+
+    def invalidate(paths)
+      client.create_invalidation(distribution_id: ENV.fetch(DISTRIBUTION_ENV), invalidation_batch: {
+                                   paths: { quantity: paths.size, items: paths },
+                                   caller_reference: SecureRandom.uuid
+                                 })
+    end
 
     # Content writes a space as '+' or as '%20', and the CDN caches each URL on
     # its own.
