@@ -24,12 +24,12 @@ RSpec.describe MediaHtmlPolicy do
   end
 
   it 'refuses scripts, frames, forms and the like' do
-    expect(violations('<script>alert(1)</script>')).to eq(['<script> is not allowed'])
-    expect(violations('<svg><script>alert(1)</script></svg>')).to eq(['<script> is not allowed'])
-    expect(violations('<iframe src="https://x.example"></iframe>')).to eq(['<iframe> is not allowed'])
+    expect(violations('<script>alert(1)</script>')).to eq(['<script>'])
+    expect(violations('<svg><script>alert(1)</script></svg>')).to eq(['<script>'])
+    expect(violations('<iframe src="https://x.example"></iframe>')).to eq(['<iframe>'])
     expect(violations('<form action="https://x.example"><input name="email"></form>'))
-      .to contain_exactly('<form> is not allowed', '<input> is not allowed')
-    expect(violations('<meta http-equiv="refresh" content="0;url=https://x.example">')).to eq(['<meta> is not allowed'])
+      .to contain_exactly('<form>', '<input>')
+    expect(violations('<meta http-equiv="refresh" content="0;url=https://x.example">')).to eq(['<meta>'])
   end
 
   it 'refuses event handlers, in HTML and in SVG' do
@@ -53,7 +53,7 @@ RSpec.describe MediaHtmlPolicy do
   end
 
   it 'refuses CSS that imports or evaluates, even escaped' do
-    expect(violations('<style>@import url(https://x.example/a.css);</style>')).to eq(['<style> has @import'])
+    expect(violations('<style>@import url(https://x.example/a.css);</style>')).to eq(['<style> with @import'])
     expect(violations('<div style="background:url(javascript:alert(1))"></div>').join).to include('javascript:')
     expect(violations('<div style="background:url(data:text/html,x)"></div>').join).to include('url(data:text/html')
     expect(violations('<div style="background:url(\'\\6a avascript:alert(1)\')"></div>').join).to include('javascript:')

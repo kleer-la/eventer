@@ -49,8 +49,8 @@ module MediaHtmlPolicy
       next unless node.element?
 
       name = node.name.downcase
-      next yield("<#{name}> is not allowed", node, nil) if FORBIDDEN_ELEMENTS.include?(name)
-      next yield("<style> has #{css_problem(node.content)}", node, nil) if name == 'style' && css_problem(node.content)
+      next yield("<#{name}>", node, nil) if FORBIDDEN_ELEMENTS.include?(name)
+      next yield("<style> with #{css_problem(node.content)}", node, nil) if name == 'style' && css_problem(node.content)
 
       node.attribute_nodes.each { |attribute| attribute_violation(name, attribute, &) }
     end
