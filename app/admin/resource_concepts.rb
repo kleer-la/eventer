@@ -17,7 +17,7 @@ ActiveAdmin.register ResourceConcept do
   config.sort_order = 'position_asc'
 
   permit_params :lang, :position, :slug, :name, :question, :stage, :definition, :analogy, :misconception,
-                :correction, :practice, :related_slugs, :media
+                :correction, :practice, :related_slugs, :media, :seo_title, :seo_description
 
   breadcrumb do
     [link_to('Resources', admin_resources_path),
@@ -60,6 +60,8 @@ ActiveAdmin.register ResourceConcept do
         concept.media.present? ? MediaHtmlPolicy.clean(markdown(concept.media)).html_safe : nil
       end
       row :related_slugs
+      row('SEO title', &:seo_title)
+      row('SEO description', &:seo_description)
       row :updated_at
     end
   end
@@ -83,6 +85,9 @@ ActiveAdmin.register ResourceConcept do
                       hint: 'Optional visual: Markdown or HTML, SVG and CSS. No scripts, frames, forms, ' \
                             'event handlers (onclick…) or javascript: links'
       f.input :related_slugs, hint: 'Slugs of concepts of this resource and language, separated by commas'
+      f.input :seo_title, label: 'SEO title', hint: 'Optional. Empty -> the site builds it from the name'
+      f.input :seo_description, label: 'SEO description', as: :text, input_html: { rows: 2, maxlength: 160 },
+                                hint: 'Optional, up to 160 characters. Empty -> the definition, cut to fit'
     end
     options = helpers.safe_join(stages.map { |stage| helpers.tag.option(value: stage) })
     text_node helpers.content_tag(:datalist, options, id: 'concept-stages')

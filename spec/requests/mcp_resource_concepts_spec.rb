@@ -56,6 +56,29 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
       .to eq([['token', 'es', 1, ['contexto']], ['contexto', 'es', 2, ['token']]])
   end
 
+  it 'sets and clears the SEO title and description of a card' do
+    concepts([token.merge(related_slugs: [])], confirm: true)
+
+    saved = concepts([{ slug: 'token', seo_title: 'Qué es un token en IA',
+                        seo_description: 'La unidad en que el modelo lee y escribe.' }], confirm: true)
+
+    expect(saved).to include('status' => 'saved')
+    expect(resource.concepts.find_by(slug: 'token')).to have_attributes(
+      seo_title: 'Qué es un token en IA', seo_description: 'La unidad en que el modelo lee y escribe.'
+    )
+
+    concepts([{ slug: 'token', seo_title: '', seo_description: '' }], confirm: true)
+
+    expect(resource.concepts.find_by(slug: 'token')).to have_attributes(seo_title: nil, seo_description: nil)
+  end
+
+  it 'refuses an SEO description longer than what search results show' do
+    result = concepts([token.merge(seo_description: 'x' * 161)], confirm: true)
+
+    expect(result['status']).to eq('invalid')
+    expect(result['errors'].join).to include('token', 'Seo description')
+  end
+
   it 'takes the list as JSON text, as a client with an older schema sends it' do
     result = call_tool({ operation: 'concepts', id: resource.slug, concepts: [token, contexto].to_json })
 

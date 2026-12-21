@@ -10,7 +10,8 @@
 # each other. new_slug renames a card and rewrites what points to it in the
 # same language: related_slugs and the [[slug]] marks of every card.
 class ResourceConceptsWriteService
-  FIELDS = %i[position name question stage definition analogy misconception correction practice media].freeze
+  FIELDS = %i[position name question stage definition analogy misconception correction practice media
+              seo_title seo_description].freeze
   LONG = %w[definition analogy misconception correction practice media].freeze
 
   def initialize(ability:, resource:, concepts:)

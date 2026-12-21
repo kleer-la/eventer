@@ -138,6 +138,11 @@ class ResourcesTool < AuthenticatedTool
       optional(:practice).value(:string).description('What changes in practice')
       optional(:media).value(:string).description('Optional visual: Markdown, HTML, SVG or CSS; nothing that runs code')
       optional(:related_slugs).array(:string).description('Slugs of related cards; [] empties it')
+      optional(:seo_title).value(:string).description('Title in search results; "" removes it. Empty, the site ' \
+                                                      'builds one from the name')
+      optional(:seo_description).value(:string).description('Description in search results, up to 160 ' \
+                                                            'characters; "" removes it. Empty, the site uses ' \
+                                                            'the definition')
       optional(:_destroy).filled(:bool).description('true deletes the card')
       optional(:new_slug).filled(:string).description('Renames the card found by slug + lang, and what points to it')
     end.description('concepts: the cards to create, update or delete')

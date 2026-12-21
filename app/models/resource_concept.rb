@@ -20,6 +20,9 @@ class ResourceConcept < ApplicationRecord
 
   validates :name, :stage, :definition, presence: true
   validates :lang, inclusion: { in: LANGS }
+  # What search results show of a description (Article uses the same limit).
+  validates :seo_description, length: { maximum: 160 }
+  normalizes :seo_title, :seo_description, with: ->(value) { value.strip.presence }
   validates :slug, uniqueness: { scope: %i[resource_id lang] }
   validate :related_concepts_exist
   validate :media_runs_no_code, if: :media_changed?
@@ -54,7 +57,7 @@ class ResourceConcept < ApplicationRecord
 
   def as_api_json
     as_json(only: %i[slug lang position name question stage definition analogy misconception
-                     correction practice media updated_at])
+                     correction practice media seo_title seo_description updated_at])
       .merge('related_slugs' => related)
   end
 

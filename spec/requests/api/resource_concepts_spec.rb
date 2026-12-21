@@ -36,6 +36,14 @@ RSpec.describe 'Concepts in /api/resources/:id', type: :request do
     expect(show('en')['concepts'].pluck('stage')).to eq(['What happens when you write'])
   end
 
+  it 'sends the SEO title and description of each card, nil when the card has none' do
+    concept(slug: 'token', seo_title: 'Qué es un token en IA', seo_description: 'La unidad en que el modelo lee.')
+    concept(slug: 'contexto')
+
+    expect(show['concepts'].map { |c| c.values_at('slug', 'seo_title', 'seo_description') })
+      .to eq([['token', 'Qué es un token en IA', 'La unidad en que el modelo lee.'], ['contexto', nil, nil]])
+  end
+
   it 'leaves concepts out of resources of other formats' do
     card = create(:resource, format: :card)
 

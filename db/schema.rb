@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -636,6 +636,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.string "question"
     t.string "related_slugs"
     t.integer "resource_id", null: false
+    t.string "seo_description"
+    t.string "seo_title"
     t.string "slug", null: false
     t.string "stage", null: false
     t.datetime "updated_at", null: false

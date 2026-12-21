@@ -43,9 +43,15 @@ RSpec.describe 'Admin concepts of a resource', type: :system do
     visit admin_resource_resource_concepts_path(resource)
     within('tr', text: 'Datos de entrenamiento') { find('a.edit_link').click }
     fill_in 'Practice', with: 'Pasale la fuente.'
+    fill_in 'SEO title', with: 'Datos de entrenamiento: de dónde aprende la IA'
+    fill_in 'SEO description', with: 'Lo que el modelo leyó antes de que le escribas.'
     find('input[type=submit]').click
 
-    expect(resource.concepts.find_by(slug: 'datos').practice).to eq('Pasale la fuente.')
+    expect(page).to have_content('Datos de entrenamiento: de dónde aprende la IA')
+    expect(resource.concepts.find_by(slug: 'datos')).to have_attributes(
+      practice: 'Pasale la fuente.', seo_title: 'Datos de entrenamiento: de dónde aprende la IA',
+      seo_description: 'Lo que el modelo leyó antes de que le escribas.'
+    )
   end
 
   # The concepts screen is out of the menu, and the panel that links to it sits
