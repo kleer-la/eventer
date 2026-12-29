@@ -8,8 +8,9 @@ edit that content from Claude. Rails 8.1, Ruby 4.0.10.
 ## Where commands run
 
 Claude Code runs on the **host**, which has no Ruby. Every Rails, bundle, rake,
-rubocop, brakeman and `bin/deploy` command goes through the devcontainer, which
-mounts this repo at `/app`:
+rubocop and brakeman command goes through the devcontainer, which mounts this
+repo at `/app` (and nothing else: no Docker socket, no `~/.ssh`). `bin/deploy`
+is the exception: it runs on the host (see Deployment).
 
 ```bash
 docker exec eventer_devcontainer-app-1 bundle exec rake ci
@@ -73,16 +74,16 @@ isn't obvious from file names:
 ## Deployment
 
 Kamal on a Hetzner server (`5.78.92.152`) — not Heroku, which the project left.
-`bin/deploy` wraps `bundle exec kamal`: `.kamal/secrets*` read the credentials with
-`bin/secret NAME` (it needs `config/master.key`), and it strips the
-devcontainer `credsStore` that would otherwise fail `docker login`. Run it
-through the container:
+`bin/deploy` runs Kamal from the **host**, in Kamal's official image (the version
+in `Gemfile.lock`), with the repo, the Docker socket and `~/.ssh` mounted;
+`.kamal/secrets*` read the credentials with `bin/secret NAME` inside it (it
+needs `config/master.key`):
 
 ```bash
-docker exec eventer_devcontainer-app-1 bin/deploy config -d qa   # check :version:
-docker exec eventer_devcontainer-app-1 bin/deploy deploy -d qa   # QA → qa.eventos.kleer.la
-docker exec eventer_devcontainer-app-1 bin/deploy deploy         # production → eventos.kleer.la
-docker exec eventer_devcontainer-app-1 bin/deploy app logs -f -d qa
+bin/deploy config -d qa   # check :version:
+bin/deploy deploy -d qa   # QA → qa.eventos.kleer.la
+bin/deploy deploy         # production → eventos.kleer.la
+bin/deploy app logs -f -d qa
 ```
 
 Deploy QA first and verify it (`curl https://qa.eventos.kleer.la/up` → 200, plus

@@ -150,7 +150,8 @@ Viven en la sección +env:+ de las Rails credentials (config/credentials.yml.enc
 y config/master.key los desencripta: no está en git, se guarda en el gestor de contraseñas y se
 comparte con quien despliega. Sin ella no se puede desplegar.
 
-- *Deploy*: .kamal/secrets y .kamal/secrets.qa los leen con <tt>bin/secret NOMBRE</tt>; Kamal se
+- *Deploy*: desde el host, con <tt>bin/deploy</tt> (corre Kamal en su imagen oficial; el
+  devcontainer no tiene Docker ni claves SSH). .kamal/secrets y .kamal/secrets.qa los leen con <tt>bin/secret NOMBRE</tt>; Kamal se
   los pasa a la aplicación como variables de entorno. bin/deploy toma de ahí también SERVER_IP.
 - *Desarrollo*: sólo GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET (el login), en
   config/environments/development.rb. El resto son secrets de QA y producción y no se cargan.

@@ -1,38 +1,40 @@
 #!/usr/bin/env bash
-# One-command Kamal deploy from the devcontainer.
+# Kamal from the host, in its official image: the host has no Ruby, and the
+# devcontainer has no Docker or SSH keys (so a process in it cannot become
+# root on the host or read the keys).
 #
-# Why this wrapper exists: VS Code's Dev Containers extension injects a
-# "credsStore": "dev-containers-<id>" entry into ~/.docker/config.json. That
-# helper only works inside the VS Code terminal; in any other non-interactive
-# shell (docker exec, CI, SSH) `docker login` fails with exit status 255,
-# breaking `kamal deploy`. It is re-added on every rebuild/re-attach, so we
-# strip it here, right before each deploy.
-#
-# Usage:
+# Usage, from the host:
 #   bin/deploy deploy            # build + deploy to PROD
 #   bin/deploy deploy -d qa      # build + deploy to QA
 #   bin/deploy app logs -f       # any other kamal subcommand works too
+#
+# The image is the Kamal of Gemfile.lock. Secrets are resolved inside it by
+# bin/secret, from the Rails credentials: it needs config/master.key. Docker's
+# client state (the remote builder) is kept in ~/.cache/kamal-docker.
 set -euo pipefail
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Secrets come from the Rails credentials: .kamal/secrets reads them with
-# bin/secret, which needs config/master.key (not in git).
-if [ ! -f config/master.key ] && [ -z "${RAILS_MASTER_KEY:-}" ]; then
+if [ -f /.dockerenv ] || ! command -v docker >/dev/null; then
+  echo "Run bin/deploy from the host: the devcontainer has no Docker" >&2
+  exit 1
+fi
+if [ ! -f config/master.key ]; then
   echo "config/master.key is missing: ask for it, deploys need it to read the secrets" >&2
   exit 1
 fi
 
+version=$(sed -n 's/^    kamal (\(.*\))$/\1/p' Gemfile.lock)
+mkdir -p "$HOME/.cache/kamal-docker"
+tty=()
+[ -t 0 ] && [ -t 1 ] && tty=(-it)
+
 # config/deploy.yml names the server through SERVER_IP.
-SERVER_IP="${SERVER_IP:-$(bin/secret SERVER_IP)}"
-export SERVER_IP
-
-# 1. Strip the devcontainer credsStore so `docker login` can store creds
-cfg="${HOME}/.docker/config.json"
-if [ -f "$cfg" ] && grep -q '"credsStore"' "$cfg"; then
-  python3 -c "import json,sys; p='$cfg'; d=json.load(open(p)); d.pop('credsStore', None); json.dump(d, open(p,'w'), indent=2)"
-  echo "→ removed devcontainer credsStore from $cfg"
-fi
-
-# 2. Deploy
-exec bundle exec kamal "$@"
+exec docker run --rm "${tty[@]}" \
+  -v "$PWD:/workdir" -w /workdir \
+  -v "$HOME/.ssh:/root/.ssh:ro" \
+  -v "$HOME/.cache/kamal-docker:/root/.docker" \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workdir \
+  --entrypoint sh "ghcr.io/basecamp/kamal:v$version" \
+  -c 'SERVER_IP=$(bin/secret SERVER_IP) && export SERVER_IP && exec kamal "$@"' kamal "$@"

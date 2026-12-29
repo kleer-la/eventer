@@ -7,17 +7,13 @@ services:
         # On Linux, you may need to update USER_UID and USER_GID below if not your local UID is not 1000.
         USER_UID: 1000
         USER_GID: 1000
-    group_add:
-      - "${DOCKER_GID:-1001}"
     ports:
       - "3000:3000"
+    # Only the repo: no Docker socket (it amounts to root on the host) and no
+    # ~/.ssh or SSH agent (the keys stay out). Deploys run from the host
+    # (bin/deploy), git push too.
     volumes:
       - ..:/app:cached
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ~/.ssh:/home/vscode/.ssh
-      - ${SSH_AUTH_SOCK:-/dev/null}:/ssh-agent
-    environment:
-      - SSH_AUTH_SOCK=/ssh-agent
 
     # Uncomment the next line to use a non-root user for all processes.
     user: vscode
