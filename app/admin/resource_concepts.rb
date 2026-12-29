@@ -17,7 +17,8 @@ ActiveAdmin.register ResourceConcept do
   config.sort_order = 'position_asc'
 
   permit_params :lang, :position, :slug, :name, :question, :stage, :definition, :analogy, :misconception,
-                :correction, :practice, :related_slugs, :media, :seo_title, :seo_description
+                :correction, :practice, :related_slugs, :media, :seo_title, :seo_description,
+                :translation_slug
 
   breadcrumb do
     [link_to('Resources', admin_resources_path),
@@ -60,6 +61,7 @@ ActiveAdmin.register ResourceConcept do
         concept.media.present? ? MediaHtmlPolicy.clean(markdown(concept.media)).html_safe : nil
       end
       row :related_slugs
+      row('Translation', &:translation_slug)
       row('SEO title', &:seo_title)
       row('SEO description', &:seo_description)
       row :updated_at
@@ -81,10 +83,9 @@ ActiveAdmin.register ResourceConcept do
       f.input :misconception, hint: "El malentendido (se muestra tachado). #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
       f.input :correction, hint: "Lo que es cierto en su lugar. #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
       f.input :practice, hint: "Qué cambia en la práctica. #{ResourceConcept::LINK_HINT}", input_html: { rows: 2 }
-      f.input :media, input_html: { rows: 6 },
-                      hint: 'Optional visual: Markdown or HTML, SVG and CSS. No scripts, frames, forms, ' \
-                            'event handlers (onclick…) or javascript: links'
+      f.input :media, input_html: { rows: 6 }, hint: ResourceConcept::MEDIA_HINT
       f.input :related_slugs, hint: 'Slugs of concepts of this resource and language, separated by commas'
+      f.input :translation_slug, label: 'Translation', hint: ResourceConcept::TRANSLATION_HINT
       f.input :seo_title, label: 'SEO title', hint: 'Optional. Empty -> the site builds it from the name'
       f.input :seo_description, label: 'SEO description', as: :text, input_html: { rows: 2, maxlength: 160 },
                                 hint: 'Optional, up to 160 characters. Empty -> the definition, cut to fit'

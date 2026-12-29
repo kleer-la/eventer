@@ -46,6 +46,9 @@ class ResourcesTool < AuthenticatedTool
     definition, and goes last unless it has a position. Stages are free text,
     ordered by the first position of their cards. related_slugs must be cards
     of the same resource and language (cards created in the same call count).
+    translation_slug pairs a card with the same card in the other language
+    (the site links both pages to each other): set it on one side, the other
+    follows, and renames or deletes keep the pair in step.
     In definition, analogy, misconception, correction and practice, [[slug]]
     links to another card (the site shows its name) and [[slug|texto]] shows
     `texto` instead, e.g. [[arnes|arneses]]; the same rule applies to those
@@ -143,6 +146,8 @@ class ResourcesTool < AuthenticatedTool
       optional(:seo_description).value(:string).description('Description in search results, up to 160 ' \
                                                             'characters; "" removes it. Empty, the site uses ' \
                                                             'the definition')
+      optional(:translation_slug).value(:string).description('Slug of this card in the other language; pairs ' \
+                                                             'both cards. "" unpairs it')
       optional(:_destroy).filled(:bool).description('true deletes the card')
       optional(:new_slug).filled(:string).description('Renames the card found by slug + lang, and what points to it')
     end.description('concepts: the cards to create, update or delete')

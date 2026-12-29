@@ -54,6 +54,18 @@ RSpec.describe 'Admin concepts of a resource', type: :system do
     )
   end
 
+  it 'pairs a card with its translation in the other language' do
+    create(:resource_concept, resource:, slug: 'training-data', name: 'Training data', lang: 'en')
+
+    visit admin_resource_resource_concepts_path(resource)
+    within('tr', text: 'Datos de entrenamiento') { find('a.edit_link').click }
+    fill_in 'Translation', with: 'training-data'
+    find('input[type=submit]').click
+
+    expect(page).to have_content('training-data')
+    expect(resource.concepts.find_by(lang: 'en').translation_slug).to eq('datos')
+  end
+
   # The concepts screen is out of the menu, and the panel that links to it sits
   # at the bottom of the page: the title bar reaches it from view and edit.
   it 'reaches the concepts from the title bar of the resource view and edit' do

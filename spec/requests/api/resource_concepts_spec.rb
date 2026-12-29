@@ -44,6 +44,17 @@ RSpec.describe 'Concepts in /api/resources/:id', type: :request do
       .to eq([['token', 'Qué es un token en IA', 'La unidad en que el modelo lee.'], ['contexto', nil, nil]])
   end
 
+  it 'sends the slug of the translation of each card, nil when it has none' do
+    concept(slug: 'datos-de-entrenamiento')
+    concept(slug: 'token')
+    concept(slug: 'training-data', lang: 'en').update!(translation_slug: 'datos-de-entrenamiento')
+
+    expect(show['concepts'].map { |c| c.values_at('slug', 'translation_slug') })
+      .to eq([%w[datos-de-entrenamiento training-data], ['token', nil]])
+    expect(show('en')['concepts'].map { |c| c.values_at('slug', 'translation_slug') })
+      .to eq([%w[training-data datos-de-entrenamiento]])
+  end
+
   it 'leaves concepts out of resources of other formats' do
     card = create(:resource, format: :card)
 

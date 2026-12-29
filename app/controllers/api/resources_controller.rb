@@ -14,8 +14,11 @@ module Api
       Resource.includes(:authors, :translators, :illustrators, :assessments, :concepts)
     end
 
+    INDEX_CONCEPT_FIELDS = %i[slug lang translation_slug updated_at].freeze
+
     # The site's sitemap needs one URL per concept, so concepts resources carry
-    # their slugs here; the cards themselves come from show.
+    # their slugs here, and the slug of each one's translation for hreflang; the
+    # cards themselves come from show.
     def index_json(resources)
       resources.map do |resource|
         json = resource.as_json(
@@ -28,7 +31,7 @@ module Api
         )
         next json unless resource.concepts?
 
-        json.merge('concepts' => resource.concepts.map { |c| c.as_json(only: %i[slug lang updated_at]) })
+        json.merge('concepts' => resource.concepts.map { |c| c.as_json(only: INDEX_CONCEPT_FIELDS) })
       end
     end
 

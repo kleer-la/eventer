@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -640,6 +640,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
     t.string "seo_title"
     t.string "slug", null: false
     t.string "stage", null: false
+    t.string "translation_slug"
     t.datetime "updated_at", null: false
     t.index ["resource_id", "lang", "slug"], name: "index_resource_concepts_on_resource_id_and_lang_and_slug", unique: true
     t.index ["resource_id"], name: "index_resource_concepts_on_resource_id"

@@ -72,6 +72,64 @@ RSpec.describe 'MCP resources: concepts operation', type: :request do
     expect(resource.concepts.find_by(slug: 'token')).to have_attributes(seo_title: nil, seo_description: nil)
   end
 
+  describe 'the translation of a card' do
+    let(:token_en) do
+      { slug: 'token', lang: 'en', name: 'Token', stage: 'What happens when you write',
+        definition: 'The unit the model reads and writes in.' }
+    end
+    let(:training) do
+      { slug: 'datos-de-entrenamiento', name: 'Datos de entrenamiento', stage: 'Cómo se fabrica',
+        definition: 'De dónde aprende.' }
+    end
+    let(:training_en) do
+      { slug: 'training-data', lang: 'en', name: 'Training data', stage: 'How it is made',
+        definition: 'Where it learns from.' }
+    end
+
+    def pairs
+      resource.concepts.order(:lang, :position).map { |c| [c.lang, c.slug, c.translation_slug] }
+    end
+
+    it 'pairs a card with its translation from one side, in the same call that creates both' do
+      saved = concepts([training_en, training.merge(translation_slug: 'training-data')], confirm: true)
+
+      expect(saved['status']).to eq('saved')
+      expect(pairs).to contain_exactly(%w[en training-data datos-de-entrenamiento],
+                                       %w[es datos-de-entrenamiento training-data])
+    end
+
+    it 'refuses a translation that is not a card of the other language' do
+      result = concepts([training.merge(translation_slug: 'training-data')], confirm: true)
+
+      expect(result['status']).to eq('invalid')
+      expect(result['errors'].join).to include('datos-de-entrenamiento', 'training-data', "'en'")
+    end
+
+    it 'keeps the pair when either side is renamed, and unpairs the other side when one is deleted' do
+      concepts([training_en, training.merge(translation_slug: 'training-data')], confirm: true)
+
+      concepts([{ slug: 'training-data', lang: 'en', new_slug: 'training-set' }], confirm: true)
+      expect(pairs).to contain_exactly(%w[en training-set datos-de-entrenamiento],
+                                       %w[es datos-de-entrenamiento training-set])
+
+      concepts([{ slug: 'training-set', lang: 'en', _destroy: true }], confirm: true)
+      expect(pairs).to eq([['es', 'datos-de-entrenamiento', nil]])
+    end
+
+    it 'moves a pair: the card left behind on each side loses its translation' do
+      concepts([training_en, token_en, training.merge(translation_slug: 'training-data')], confirm: true)
+
+      concepts([{ slug: 'datos-de-entrenamiento', translation_slug: 'token' }], confirm: true)
+
+      expect(pairs).to contain_exactly(['en', 'training-data', nil], %w[en token datos-de-entrenamiento],
+                                       %w[es datos-de-entrenamiento token])
+
+      concepts([{ slug: 'datos-de-entrenamiento', translation_slug: '' }], confirm: true)
+
+      expect(pairs.map(&:last)).to all(be_nil)
+    end
+  end
+
   it 'refuses an SEO description longer than what search results show' do
     result = concepts([token.merge(seo_description: 'x' * 161)], confirm: true)
 

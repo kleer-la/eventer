@@ -5,9 +5,9 @@
 # Everything runs in a savepoint that only survives a confirmed, error-free
 # call, so a preview or one bad card saves nothing.
 #
-# related_slugs and the links marked in the text ([[slug]]) are checked in a
-# second pass, once every card of the call exists, so new cards can point at
-# each other. new_slug renames a card and rewrites what points to it in the
+# related_slugs, translation_slug and the links marked in the text ([[slug]])
+# are checked in a second pass, once every card of the call exists, so new
+# cards can point at each other. new_slug renames a card and rewrites what points to it in the
 # same language: related_slugs and the [[slug]] marks of every card.
 class ResourceConceptsWriteService
   FIELDS = %i[position name question stage definition analogy misconception correction practice media
@@ -112,11 +112,17 @@ class ResourceConceptsWriteService
 
   def relate(concept, entry)
     concept.defer_link_check = false
-    concept.related_slugs = Array(entry[:related_slugs]).join(',') if entry.key?(:related_slugs)
+    assign_pointers(concept, entry)
     return invalid(concept) unless concept.save
 
     result = @results.find { |r| r[:slug] == concept.slug && r[:lang] == concept.lang }
     result[:changes].merge!(shown(concept.saved_changes))
+  end
+
+  # What points to other cards, assigned once every card of the call exists.
+  def assign_pointers(concept, entry)
+    concept.related_slugs = Array(entry[:related_slugs]).join(',') if entry.key?(:related_slugs)
+    concept.translation_slug = entry[:translation_slug] if entry.key?(:translation_slug)
   end
 
   def taken?(concept, new_slug)

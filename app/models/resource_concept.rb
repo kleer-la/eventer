@@ -9,6 +9,9 @@ class ResourceConcept < ApplicationRecord
   # (kleer-la/website17#433), the API sends the text as it is (#226).
   LINKABLE_FIELDS = %i[definition analogy misconception correction practice].freeze
   LINK_HINT = 'Enlace a otra ficha: [[slug]] muestra su nombre, [[slug|texto]] muestra el texto'
+  MEDIA_HINT = 'Optional visual: Markdown or HTML, SVG and CSS. No scripts, frames, forms, ' \
+               'event handlers (onclick…) or javascript: links'
+  TRANSLATION_HINT = 'Slug of this card in the other language; both cards get paired. Empty -> none'
   LINK_MARK = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/
   # The site renders media as is, Markdown first (#245): what it renders is
   # what MediaHtmlPolicy checks.
@@ -22,11 +25,16 @@ class ResourceConcept < ApplicationRecord
   validates :lang, inclusion: { in: LANGS }
   # What search results show of a description (Article uses the same limit).
   validates :seo_description, length: { maximum: 160 }
-  normalizes :seo_title, :seo_description, with: ->(value) { value.strip.presence }
+  normalizes :seo_title, :seo_description, :translation_slug, with: ->(value) { value.strip.presence }
   validates :slug, uniqueness: { scope: %i[resource_id lang] }
   validate :related_concepts_exist
   validate :media_runs_no_code, if: :media_changed?
   validate :linked_concepts_exist, unless: :defer_link_check
+  validate :translation_exists, unless: :defer_link_check
+  # A pair is kept on both cards, so either side answers it: pairing, renaming
+  # or deleting one side updates the other.
+  after_save :pair_translation, if: -> { saved_change_to_translation_slug? || saved_change_to_slug? }
+  after_destroy :unpair_translation
 
   # Loading several cards in one call, the links are checked once all of them
   # exist, so new cards can link to each other (ResourceConceptsWriteService).
@@ -57,7 +65,7 @@ class ResourceConcept < ApplicationRecord
 
   def as_api_json
     as_json(only: %i[slug lang position name question stage definition analogy misconception
-                     correction practice media seo_title seo_description updated_at])
+                     correction practice media seo_title seo_description translation_slug updated_at])
       .merge('related_slugs' => related)
   end
 
@@ -69,7 +77,45 @@ class ResourceConcept < ApplicationRecord
     []
   end
 
+  def other_lang
+    (LANGS - [lang]).first
+  end
+
+  # The cards of the other language of this resource.
+  def translations
+    ResourceConcept.where(resource_id:, lang: other_lang)
+  end
+
   private
+
+  def translation_exists
+    return if translation_slug.nil? || resource.nil? || translations.exists?(slug: translation_slug)
+
+    errors.add(:translation_slug, "no es un concepto de este recurso en '#{other_lang}': #{translation_slug}")
+  end
+
+  # The card it was paired with lets go, the new one points back, and a card of
+  # this language that pointed to the new one lets go of it.
+  def pair_translation
+    release_old_translation
+    return if translation_slug.nil?
+
+    translations.where(slug: translation_slug).update_all(translation_slug: slug, updated_at: Time.current)
+    ResourceConcept.where(resource_id:, lang:, translation_slug:).where.not(id:).update_all(translation_slug: nil)
+  end
+
+  def release_old_translation
+    old_translation, = saved_change_to_translation_slug
+    return if old_translation.nil?
+
+    old_slug, = saved_change_to_slug
+    translations.where(slug: old_translation, translation_slug: [slug, old_slug].compact)
+                .update_all(translation_slug: nil)
+  end
+
+  def unpair_translation
+    translations.where(translation_slug: slug).update_all(translation_slug: nil)
+  end
 
   def related_concepts_exist
     return if related.empty? || resource.nil?
