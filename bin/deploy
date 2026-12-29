@@ -9,8 +9,7 @@
 #   bin/deploy app logs -f       # any other kamal subcommand works too
 #
 # The image is the Kamal of Gemfile.lock. Secrets are resolved inside it by
-# bin/secret, from the Rails credentials: it needs config/master.key. Docker's
-# client state (the remote builder) is kept in ~/.cache/kamal-docker.
+# bin/secret, from the Rails credentials: it needs config/master.key.
 set -euo pipefail
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,15 +24,23 @@ if [ ! -f config/master.key ]; then
 fi
 
 version=$(sed -n 's/^    kamal (\(.*\))$/\1/p' Gemfile.lock)
-mkdir -p "$HOME/.cache/kamal-docker"
+# Only the remote builder's state is kept between runs; docker login's token
+# stays in the container and goes with it.
+buildx="$HOME/.cache/kamal-docker/$(basename "$PWD")/buildx"
+mkdir -p "$buildx"
 tty=()
 [ -t 0 ] && [ -t 1 ] && tty=(-it)
 
-# config/deploy.yml names the server through SERVER_IP.
+# As the host user (files it writes in the repo stay theirs), in the group
+# that owns the Docker socket. config/deploy.yml names the server through
+# SERVER_IP.
 exec docker run --rm "${tty[@]}" \
+  --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock)" \
+  -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro \
+  -e HOME="$HOME" -v "$HOME/.ssh:$HOME/.ssh:ro" \
+  -e DOCKER_CONFIG=/tmp/docker --tmpfs "/tmp/docker:uid=$(id -u),gid=$(id -g)" \
+  -v "$buildx:/tmp/docker/buildx" \
   -v "$PWD:/workdir" -w /workdir \
-  -v "$HOME/.ssh:/root/.ssh:ro" \
-  -v "$HOME/.cache/kamal-docker:/root/.docker" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workdir \
   --entrypoint sh "ghcr.io/basecamp/kamal:v$version" \
