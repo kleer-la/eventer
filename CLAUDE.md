@@ -24,7 +24,9 @@ is stopped: `docker start eventer_devcontainer-app-1`.
 
 Databases: SQLite in development and test, PostgreSQL in QA and production — so
 don't rely on Postgres-only SQL passing locally. Environment variables come from
-`eventer.env` (template: `eventer.env.template`).
+the `env:` section of the Rails credentials (`config/credentials.yml.enc`, decrypted
+by `config/master.key`, which is not in git); README.rdoc lists them. Development
+loads only the Google login from there.
 
 ## Testing
 
@@ -71,7 +73,8 @@ isn't obvious from file names:
 ## Deployment
 
 Kamal on a Hetzner server (`5.78.92.152`) — not Heroku, which the project left.
-`bin/deploy` wraps `bundle exec kamal`: it sources `eventer.env` and strips the
+`bin/deploy` wraps `bundle exec kamal`: `.kamal/secrets*` read the credentials with
+`bin/secret NAME` (it needs `config/master.key`), and it strips the
 devcontainer `credsStore` that would otherwise fail `docker login`. Run it
 through the container:
 

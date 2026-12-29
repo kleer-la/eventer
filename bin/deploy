@@ -16,17 +16,23 @@ set -euo pipefail
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# 1. Load deploy env (registry password, SERVER_IP, secrets inputs, …)
-if [ -f eventer.env ]; then
-  set -a; . ./eventer.env; set +a
+# Secrets come from the Rails credentials: .kamal/secrets reads them with
+# bin/secret, which needs config/master.key (not in git).
+if [ ! -f config/master.key ] && [ -z "${RAILS_MASTER_KEY:-}" ]; then
+  echo "config/master.key is missing: ask for it, deploys need it to read the secrets" >&2
+  exit 1
 fi
 
-# 2. Strip the devcontainer credsStore so `docker login` can store creds
+# config/deploy.yml names the server through SERVER_IP.
+SERVER_IP="${SERVER_IP:-$(bin/secret SERVER_IP)}"
+export SERVER_IP
+
+# 1. Strip the devcontainer credsStore so `docker login` can store creds
 cfg="${HOME}/.docker/config.json"
 if [ -f "$cfg" ] && grep -q '"credsStore"' "$cfg"; then
   python3 -c "import json,sys; p='$cfg'; d=json.load(open(p)); d.pop('credsStore', None); json.dump(d, open(p,'w'), indent=2)"
   echo "→ removed devcontainer credsStore from $cfg"
 fi
 
-# 3. Deploy
+# 2. Deploy
 exec bundle exec kamal "$@"

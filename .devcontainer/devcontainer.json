@@ -36,7 +36,7 @@
 		}
 	},
 
-	"postCreateCommand": "bundle install && echo '\n# Auto-source eventer.env for Kamal deployments\nif [ -f /app/eventer.env ]; then\n  set -a; source /app/eventer.env; set +a\nfi' >> ~/.bashrc",
+	"postCreateCommand": "bundle install",
 	"runArgs": [
 		"--network=local-kleer-network"
 	]

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  get 'up' => 'rails/health#show', as: :rails_health_check
+  get 'up' => 'health#show', as: :rails_health_check
 
   # The Docker build precompiles assets with no database, and ActiveAdmin's
   # resources read model columns when their routes are drawn.

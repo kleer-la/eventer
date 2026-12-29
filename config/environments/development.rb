@@ -2,6 +2,12 @@
 
 require 'active_support/core_ext/integer/time'
 
+# From the credentials, development takes only the login: the rest are the
+# secrets of QA and production (their databases, the S3 bucket they share,
+# mail, Xero) and must not act from here. A variable already set wins.
+Rails.application.credentials[:env].to_h.slice(:GOOGLE_CLIENT_ID, :GOOGLE_CLIENT_SECRET)
+     .each { |name, value| ENV[name.to_s] ||= value.to_s }
+
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 

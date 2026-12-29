@@ -54,8 +54,9 @@ Una vez clonado el repositorio e instalados los componentes no-ruby, ejecutá lo
 
     PUBLIC_DOMAIN=http://localhost:3000
 
-- Si están todas las variables en eventer.env (no es necesario si se ejecuta con ./runserver)
-    set -a;. ./eventer.env;set +a
+- Los secrets están en las Rails credentials, sección +env:+ de config/credentials.yml.enc,
+  encriptados y en git. Para leerlos hace falta config/master.key, que no está en git: pedírsela
+  a quien despliega. Ver "Secrets" más abajo.
 
 - Inicia la aplicación: 
     rails s -b 0 # sin ssl -> para desarrollo local con website
@@ -139,3 +140,35 @@ curl -X POST http://localhost:3000/api/contacts/contact_us \
   "language": "en",
   "secret": ""
 }'
+
+== Secrets
+
+Viven en la sección +env:+ de las Rails credentials (config/credentials.yml.enc). Se editan con
+
+    EDITOR="code --wait" bin/rails credentials:edit
+
+y config/master.key los desencripta: no está en git, se guarda en el gestor de contraseñas y se
+comparte con quien despliega. Sin ella no se puede desplegar.
+
+- *Deploy*: .kamal/secrets y .kamal/secrets.qa los leen con <tt>bin/secret NOMBRE</tt>; Kamal se
+  los pasa a la aplicación como variables de entorno. bin/deploy toma de ahí también SERVER_IP.
+- *Desarrollo*: sólo GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET (el login), en
+  config/environments/development.rb. El resto son secrets de QA y producción y no se cargan.
+- */up* responde 500 si a producción (QA también corre como producción) le falta una variable
+  obligatoria (app/services/required_env.rb) y la nombra en el log: Kamal deja la versión anterior.
+
+[KAMAL_REGISTRY_PASSWORD, SERVER_IP] Para desplegar: Docker Hub y el servidor.
+[SECRET_KEY_BASE] Rails. Obligatoria.
+[DATABASE_URL_PRODUCTION, DATABASE_URL_QA] Llegan a cada entorno como DATABASE_URL. Obligatoria.
+[GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET] Login del admin y Google Calendar. Obligatorias.
+[RECAPTCHA_SITE_KEY, RECAPTCHA_SECRET_KEY] Inscripciones; tienen que coincidir con website17. Obligatorias.
+[CONTACT_US_SECRET] Formularios de contacto que llegan desde el sitio. Obligatoria.
+[CACHE_RESET_TOKEN] Avisarle al sitio que recargue; compartido con website17. Obligatoria.
+[KEVENTER_AWS_ACCESS_KEY_ID, KEVENTER_AWS_SECRET_ACCESS_KEY, KEVENTER_CDN_DISTRIBUTION_ID] Imágenes en S3 y su CDN. Obligatorias.
+[XERO_CLIENT_ID, XERO_CLIENT_SECRET, XERO_SCOPES] Facturación. Obligatorias.
+[XERO_WEBHOOK_KEY] Webhooks de Xero. Opcional.
+[KEVENTER_SMTP_ADDRESS, KEVENTER_SMTP_PORT] Relay SMTP de Google Workspace. KEVENTER_SMTP_USERNAME y KEVENTER_SMTP_PASSWORD quedan vacías: el relay autoriza por IP.
+[HANDOFF_GOOGLE_CLIENT_ID, HANDOFF_GOOGLE_CLIENT_SECRET] "Continuar con Google" en /handoff. Opcionales.
+[TTS_API_SECRET] Token del plugin session-handoff para /api/tts/briefing. Opcional.
+
+XERO_REDIRECT_URI y WEBSITE_URL no son secrets: están escritas en .kamal/secrets y .kamal/secrets.qa.
