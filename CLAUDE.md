@@ -91,6 +91,8 @@ checking the actual change) before production. A production deploy needs an
 explicit request from the user each time.
 
 Each destination runs a `web` role and a `job` role (`rake jobs:work`) on the
-same server and builds the image remotely over SSH. QA takes its database from
+same server. The image is built on the machine that runs the deploy when it is
+amd64 (the devbox): Kamal uses `builder.remote` only if the local architecture
+differs from the server's. QA takes its database from
 `DATABASE_URL_QA`; destinations are configured in `config/deploy.yml` +
 `config/deploy.qa.yml`, secrets in `.kamal/secrets` + `.kamal/secrets.qa`.
